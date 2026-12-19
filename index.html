@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>하진이 말하기 연습</title>
-<meta name="claude:search" content="아이가 사진을 보며 단어를 따라 말하는 말하기 연습 앱. 부모가 사진과 이름을 넣고 시작 말, 이름, 칭찬 말을 직접 녹음하면, 연습 화면에서 사진이 화면 가득 나오고 이름을 세 번 들려준 뒤 다음 사진으로 넘어간다. 플래시카드, 언어 치료, 단어 따라 말하기 연습과 비슷하다.">
+<meta name="claude:search" content="아이가 사진을 보며 단어를 따라 말하는 말하기 연습 앱. 백업 파일로 다른 폰에 옮길 수 있다. 부모가 사진과 이름을 넣고 시작 말, 이름, 칭찬 말을 직접 녹음하면, 연습 화면에서 사진이 화면 가득 나오고 이름을 세 번 들려준 뒤 다음 사진으로 넘어간다. 플래시카드, 언어 치료, 단어 따라 말하기 연습과 비슷하다.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#2e6cf0">
 <link rel="icon" href="icon-192.png">
@@ -149,6 +149,13 @@ input[type=text],input[type=number],select{width:100%;min-height:44px;padding:8p
   <div class="opt"><label for="sDetect">소리 감지<small>아이가 소리를 내면 칭찬 말을 들려줘요</small></label><input type="checkbox" id="sDetect" class="sw"></div>
   <div class="opt"><label for="sSens">소리 감지 민감도<small>주변이 시끄러우면 낮음으로</small></label><select id="sSens"><option value="low">낮음</option><option value="mid">보통</option><option value="high">높음</option></select></div>
   <p id="micNote" class="note warn hide"></p>
+</div>
+<div class="card">
+  <h3>다른 폰으로 옮기기</h3>
+  <p class="mut">넣은 사진과 녹음을 백업 파일 하나로 만들어요. 그 파일을 카카오톡 등으로 다른 폰에 보내고, 그 폰의 이 앱에서 불러오면 그대로 옮겨져요.</p>
+  <div class="btns"><button id="bkOut">백업 파일 만들기</button><label class="btn sub" for="bkIn">백업 파일 불러오기</label></div>
+  <input type="file" id="bkIn" accept=".json,application/json" hidden>
+  <p id="bkMsg" class="note"></p>
 </div>
 <p class="note">사진과 녹음은 서버로 보내지 않고 이 폰의 브라우저 안에만 저장돼요. 브라우저 데이터를 지우면 함께 지워지니 원본 사진은 갤러리에 남겨 두세요.</p>
 </section>
@@ -527,6 +534,59 @@ $('recBtn').addEventListener('click', async () => {
 $('recFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) setRecBlob(f); });
 $('recSave').addEventListener('click', () => { const b = recBlob, cb = recCb; closeRec(); if (b && cb) cb(b); });
 $('recCancel').addEventListener('click', closeRec);
+
+/* ---------- backup ---------- */
+const toData = b => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = rej; r.readAsDataURL(b); });
+const fromData = d => { const i = d.indexOf(','); const type = (d.slice(0, i).match(/data:([^;]+)/) || [])[1] || ''; const bin = atob(d.slice(i + 1)); const u = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u[k] = bin.charCodeAt(k); return new Blob([u], {type}); };
+const ymd = () => { const d = new Date(); return d.getFullYear() + String(d.getMonth() + 1).padStart(2, '0') + String(d.getDate()).padStart(2, '0'); };
+let dl = null;
+try { if (window.claude && claude.use) claude.use('downloads').then(x => { dl = x; }).catch(() => {}); } catch (e) {}
+function plainDownload(file) { const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name; document.body.append(a); a.click(); a.remove(); }
+$('bkOut').addEventListener('click', async () => {
+  const msg = $('bkMsg');
+  if (!items.length && !clips.length) { msg.textContent = '아직 옮길 사진이나 녹음이 없어요.'; return; }
+  msg.textContent = '백업 파일을 만드는 중이에요…';
+  try {
+    const data = {app:'hajin-speech', v:1, made:Date.now(), items:[], clips:[]};
+    for (const it of sorted()) data.items.push({id:it.id, name:it.name, order:it.order, photo:await toData(it.photo), nameAudio:it.nameAudio ? await toData(it.nameAudio) : null});
+    for (const c of clips) data.clips.push({id:c.id, kind:c.kind, at:c.at, audio:await toData(c.audio)});
+    const text = JSON.stringify(data), name = `말하기연습-백업-${ymd()}.json`;
+    const done = '백업 파일을 만들었어요. 이 파일을 다른 폰으로 보낸 뒤, 그 폰의 이 앱에서 "백업 파일 불러오기"를 눌러 주세요.';
+    if (dl) {
+      try { await dl.save({filename:name, data:text}); }
+      catch (e) { await dl.save({filename:name, data:new Blob([text], {type:'application/json'})}); }
+      msg.textContent = done; return;
+    }
+    const file = new File([text], name, {type:'application/json'});
+    if (navigator.canShare && navigator.canShare({files:[file]})) {
+      try { await navigator.share({files:[file], title:name}); msg.textContent = done; return; }
+      catch (e) { if (e && e.name === 'AbortError') { msg.textContent = '보내기를 취소했어요.'; return; } }
+    }
+    plainDownload(file);
+    msg.textContent = '백업 파일을 "내 파일 → 다운로드" 폴더에 저장했어요. 이 파일을 다른 폰으로 보낸 뒤 "백업 파일 불러오기"를 눌러 주세요.';
+  } catch (e) { msg.textContent = '백업 파일을 만들지 못했어요. 다시 한 번 해 주세요.'; }
+});
+$('bkIn').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  const msg = $('bkMsg'); msg.textContent = '불러오는 중이에요…';
+  try {
+    const d = JSON.parse(await f.text());
+    if (!d || d.app !== 'hajin-speech') throw 0;
+    let ni = 0, nc = 0, base = items.reduce((m, x) => Math.max(m, x.order), 0);
+    for (const x of (d.items || []).slice().sort((a, b) => a.order - b.order)) {
+      if (!x.photo || items.some(i => i.id === x.id)) continue;
+      const it = {id:String(x.id || uid()), name:String(x.name || '이름 없음'), order:++base, photo:fromData(x.photo), nameAudio:x.nameAudio ? fromData(x.nameAudio) : null};
+      items.push(it); await put('items', it); ni++;
+    }
+    for (const x of (d.clips || [])) {
+      if (!x.audio || clips.some(c => c.id === x.id)) continue;
+      const c = {id:String(x.id || uid()), kind:x.kind === 'praise' ? 'praise' : 'intro', at:x.at || Date.now(), audio:fromData(x.audio)};
+      clips.push(c); await put('clips', c); nc++;
+    }
+    renderSettings(); renderHome();
+    msg.textContent = (ni + nc) ? `사진 ${ni}장과 녹음 ${nc}개를 불러왔어요.` : '새로 불러올 것이 없어요. 이미 다 들어 있어요.';
+  } catch (err) { msg.textContent = '이 파일은 불러올 수 없어요. 말하기 연습 앱에서 만든 백업 파일인지 확인해 주세요.'; }
+});
 
 /* ---------- start ---------- */
 $('go').addEventListener('click', startPractice);
