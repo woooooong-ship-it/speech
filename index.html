@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>하진이 말하기 연습</title>
+<meta name="claude:search" content="아이가 사진을 보며 단어를 따라 말하는 말하기 연습 앱. 부모가 사진과 이름을 넣고 시작 말, 이름, 칭찬 말을 직접 녹음하면, 연습 화면에서 사진이 화면 가득 나오고 이름을 세 번 들려준 뒤 다음 사진으로 넘어간다. 플래시카드, 언어 치료, 단어 따라 말하기 연습과 비슷하다.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#2e6cf0">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#eef4ff,#0c1628);--card:light-dark(#ffffff,#15233c);--ink:light-dark(#13213b,#e9effc);--mut:light-dark(#5a6a87,#9db0d0);--pri:#2e6cf0;--acc:#ffc42e;--bad:#e0484d;--line:light-dark(#d5e1f4,#263a60)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+h1,h2,h3{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;line-height:1.1}
+button,input,select{font:inherit;font-size:16px;color:inherit}
+button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:44px;border:0;border-radius:12px;padding:0 16px;background:var(--pri);color:#fff;cursor:pointer;font-weight:700}
+button:disabled{opacity:.45;cursor:default}
+.sub{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+.del{background:transparent;color:var(--bad);border:1px solid var(--line)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.mut{color:var(--mut)}
+.hide{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+#gear{position:fixed;top:calc(12px + env(safe-area-inset-top));right:12px;z-index:30;width:52px;height:52px;padding:0;border-radius:50%;background:conic-gradient(var(--acc) var(--p,0deg),rgba(255,255,255,.18) 0);touch-action:none;user-select:none;-webkit-user-select:none}
+#gear span{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:rgba(10,20,40,.55)}
+#gear svg{width:22px;height:22px}
+</style>
+<button id="gear" aria-label="설정 열기: 3초 동안 길게 누르세요"><span><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2.2"/><circle cx="10" cy="17" r="2.2"/></svg></span></button>
+
+<section id="home">
+<style>
+#home{min-height:100dvh;display:grid;place-items:center;text-align:center;padding:72px 20px 32px;background:var(--pri);color:#fff}
+#home h1{font-size:clamp(34px,9vw,52px);margin:0 0 6px}
+#homeMsg{margin:0 auto 28px;max-width:32ch;opacity:.92}
+#go{width:min(68vw,280px);aspect-ratio:1;border-radius:50%;background:var(--acc);color:#13213b;font:400 clamp(44px,13vw,64px) Jua,sans-serif;box-shadow:0 12px 0 #c99610;transition:transform .08s,box-shadow .08s}
+#go:active{transform:translateY(8px);box-shadow:0 4px 0 #c99610}
+#firstSetup{margin-top:28px;background:#fff;color:var(--pri)}
+</style>
+<div>
+  <h1 id="homeTitle">말하기 연습</h1>
+  <p id="homeMsg"></p>
+  <button id="go">시작</button><br>
+  <button id="firstSetup" class="hide">사진 넣으러 가기</button>
+</div>
+</section>
+
+<section id="play" class="hide">
+<style>
+#play{position:fixed;inset:0;z-index:10;background:#000;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+#play img{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#bgimg{object-fit:cover;filter:blur(30px) brightness(.55);transform:scale(1.2)}
+#img{object-fit:contain;transition:opacity .35s}
+#img.fade{opacity:0}
+#img.nudge{animation:nudge .35s}
+@keyframes nudge{25%{transform:translateX(-14px)}75%{transform:translateX(10px)}}
+#dots{position:absolute;left:0;right:0;bottom:calc(22px + env(safe-area-inset-bottom));display:flex;justify-content:center;gap:16px}
+#dots i{width:20px;height:20px;border-radius:50%;background:rgba(255,255,255,.3);transition:background .2s,transform .2s}
+#dots i.now{background:#fff}
+#dots i.listen{background:#fff;transform:scale(calc(1 + var(--lv,0)*.5));box-shadow:0 0 0 6px rgba(255,196,46,.45)}
+#dots i.done{background:var(--acc)}
+#nextBtn{position:absolute;right:16px;top:50%;width:72px;height:72px;margin-top:-36px;border-radius:50%;padding:0;background:rgba(255,196,46,.92);color:#13213b;animation:pulse 1.4s infinite}
+#nextBtn svg{width:34px;height:34px}
+@keyframes pulse{50%{transform:translateX(8px)}}
+</style>
+<img id="bgimg" alt="">
+<img id="img" alt="">
+<div id="dots"><i></i><i></i><i></i></div>
+<button id="nextBtn" class="hide" aria-label="다음 사진"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg></button>
+</section>
+
+<section id="set" class="hide">
+<style>
+#set{max-width:760px;margin:0 auto;padding:16px 16px 64px}
+#set header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding:8px 0 16px}
+#set h2{font-size:36px;margin:0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;margin:0 0 16px}
+.card h3{font-size:24px;margin:0 0 4px}
+.card>p{margin:0 0 14px}
+.add{display:grid;grid-template-columns:96px minmax(0,1fr);gap:12px;align-items:center;padding:12px;border:2px dashed var(--line);border-radius:14px;margin-bottom:14px}
+.add .ph{width:96px;height:96px;border-radius:12px;background:var(--bg);display:grid;place-items:center;overflow:hidden;color:var(--mut);font-size:13px;text-align:center}
+.add .ph img{width:100%;height:100%;object-fit:cover}
+.add .f{display:grid;gap:8px}
+input[type=text],input[type=number],select{width:100%;min-height:44px;padding:8px 12px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.item{display:grid;grid-template-columns:84px minmax(0,1fr);gap:12px;padding:12px 0;border-top:1px solid var(--line)}
+.item img{width:84px;height:84px;border-radius:12px;object-fit:cover}
+.item .f{display:grid;gap:8px}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btns button{padding:0 12px}
+.item small{font-size:13px}
+.clip{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0;border-top:1px solid var(--line)}
+.clip b{flex:1 1 120px;font-weight:700}
+.opt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,180px);gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.opt label{font-weight:700}
+.opt small{display:block;font-weight:400;color:var(--mut);font-size:13px}
+.sw{width:28px;height:28px;accent-color:var(--pri);justify-self:end}
+.note{font-size:14px;color:var(--mut);margin:8px 2px 0}
+.warn{color:var(--bad)}
+</style>
+<header><h2>설정</h2><button id="toPlay">연습 화면으로</button></header>
+<p id="storeWarn" class="note warn hide"></p>
+
+<div class="card">
+  <h3>사진과 이름</h3>
+  <p class="mut">사진마다 이름을 붙이고, 아빠 목소리로 이름을 녹음해 주세요. 녹음이 없으면 기계 음성으로 읽어요.</p>
+  <div class="add">
+    <div class="ph" id="addPh">사진을<br>골라 주세요</div>
+    <div class="f">
+      <label class="btn sub" for="photoFile">사진 고르기</label>
+      <input type="file" id="photoFile" accept="image/*" hidden>
+      <input type="text" id="addName" placeholder="이름 (예: 아빠, 자동차)" aria-label="사진 이름">
+      <button id="addBtn" disabled>추가하기</button>
+    </div>
+  </div>
+  <div id="itemList"></div>
+</div>
+
+<div class="card">
+  <h3>시작 말</h3>
+  <p class="mut">"하진아 따라 해봐", "하진아 다시 따라 해봐"처럼 여러 개 녹음해 두면 그중 하나를 골라 들려줘요.</p>
+  <div id="introList"></div>
+  <button id="addIntro" style="margin-top:10px">시작 말 녹음하기</button>
+</div>
+
+<div class="card">
+  <h3>칭찬 말</h3>
+  <p class="mut">"잘했어!", "최고야!"처럼 여러 개 녹음해 두면, 아이가 소리를 냈을 때 그중 하나를 들려줘요.</p>
+  <div id="praiseList"></div>
+  <button id="addPraise" style="margin-top:10px">칭찬 말 녹음하기</button>
+</div>
+
+<div class="card">
+  <h3>연습 방법</h3>
+  <div class="opt"><label for="sChild">아이 이름<small>녹음이 없을 때 기계 음성이 부르는 이름</small></label><input type="text" id="sChild"></div>
+  <div class="opt"><label for="sOrder">사진 순서</label><select id="sOrder"><option value="seq">등록한 순서</option><option value="rand">무작위</option></select></div>
+  <div class="opt"><label for="sWait">따라 말할 시간<small>이름을 들려준 뒤 기다리는 시간(초)</small></label><input type="number" id="sWait" min="1" max="15" step="1" inputmode="numeric"></div>
+  <div class="opt"><label for="sAdv">세 번이 끝난 뒤</label><select id="sAdv"><option value="swipe">옆으로 밀어서 넘기기</option><option value="auto">자동으로 넘기기</option></select></div>
+  <div class="opt"><label for="sDetect">소리 감지<small>아이가 소리를 내면 칭찬 말을 들려줘요</small></label><input type="checkbox" id="sDetect" class="sw"></div>
+  <div class="opt"><label for="sSens">소리 감지 민감도<small>주변이 시끄러우면 낮음으로</small></label><select id="sSens"><option value="low">낮음</option><option value="mid">보통</option><option value="high">높음</option></select></div>
+  <p id="micNote" class="note warn hide"></p>
+</div>
+<p class="note">사진과 녹음은 서버로 보내지 않고 이 폰의 브라우저 안에만 저장돼요. 브라우저 데이터를 지우면 함께 지워지니 원본 사진은 갤러리에 남겨 두세요.</p>
+</section>
+
+<div id="rec" class="hide">
+<style>
+#rec{position:fixed;inset:0;z-index:50;background:rgba(8,14,28,.6);display:grid;place-items:center;padding:16px}
+#rec .box{width:min(100%,440px);background:var(--card);color:var(--ink);border-radius:20px;padding:22px;display:grid;gap:12px}
+#rec h3{font-size:26px;margin:0}
+#recMsg{margin:0;min-height:1.5em}
+#recBtn{min-height:64px;font-size:18px}
+#recBtn.live{background:var(--bad);animation:pulse2 1s infinite}
+@keyframes pulse2{50%{opacity:.75}}
+#rec audio{width:100%}
+#rec .row{display:flex;gap:10px;justify-content:flex-end}
+</style>
+<div class="box" role="dialog" aria-modal="true" aria-labelledby="recT">
+  <h3 id="recT">녹음</h3>
+  <p id="recMsg" class="mut"></p>
+  <button id="recBtn">녹음 시작</button>
+  <label class="btn sub" for="recFile">휴대폰 녹음기로 녹음하기</label>
+  <input type="file" id="recFile" accept="audio/*" capture hidden>
+  <audio id="recPrev" controls class="hide"></audio>
+  <div class="row"><button class="sub" id="recCancel">취소</button><button id="recSave" disabled>저장</button></div>
+</div>
+</div>
+
+<div id="toast" class="hide" style="position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:60;background:#13213b;color:#fff;padding:12px 18px;border-radius:12px;max-width:90vw"></div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const DEF = {child:'하진', order:'seq', wait:2, advance:'swipe', detect:true, sens:'mid'};
+let S = {...DEF};
+try { S = {...DEF, ...JSON.parse(localStorage.getItem('hajin-settings') || '{}')}; } catch (e) {}
+if (!S.v) { S.wait = 2; S.v = 2; }
+const saveS = () => { try { localStorage.setItem('hajin-settings', JSON.stringify(S)); } catch (e) {} };
+
+let db = null, items = [], clips = [];
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+function toast(t) { const el = $('toast'); el.textContent = t; el.classList.remove('hide'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.add('hide'), 3000); }
+
+function openDB() {
+  return new Promise(res => {
+    try {
+      const r = indexedDB.open('hajin-speech', 1);
+      r.onupgradeneeded = () => { const d = r.result; d.createObjectStore('items', {keyPath:'id'}); d.createObjectStore('clips', {keyPath:'id'}); };
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => res(null);
+    } catch (e) { res(null); }
+  });
+}
+function getAll(store) {
+  return new Promise(res => {
+    if (!db) return res([]);
+    try { const r = db.transaction(store).objectStore(store).getAll(); r.onsuccess = () => res(r.result || []); r.onerror = () => res([]); } catch (e) { res([]); }
+  });
+}
+function put(store, v) {
+  return new Promise(res => {
+    if (!db) return res();
+    try { const t = db.transaction(store, 'readwrite'); t.objectStore(store).put(v); t.oncomplete = res; t.onerror = () => { toast('저장하지 못했어요. 폰의 저장 공간을 확인해 주세요.'); res(); }; } catch (e) { res(); }
+  });
+}
+function remove(store, id) {
+  return new Promise(res => {
+    if (!db) return res();
+    try { const t = db.transaction(store, 'readwrite'); t.objectStore(store).delete(id); t.oncomplete = res; t.onerror = res; } catch (e) { res(); }
+  });
+}
+
+const urls = new Map();
+const urlOf = blob => { if (!urls.has(blob)) urls.set(blob, URL.createObjectURL(blob)); return urls.get(blob); };
+const pick = a => a.length ? a[Math.floor(Math.random() * a.length)] : null;
+const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const sorted = () => items.slice().sort((a, b) => a.order - b.order);
+const callName = n => { const c = n.charCodeAt(n.length - 1); const jong = c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 !== 0; return n + (jong ? '아' : '야'); };
+
+/* ---------- sound ---------- */
+let ac = null;
+function unlock() {
+  try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === 'suspended') ac.resume(); } catch (e) {}
+  try { if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; speechSynthesis.speak(u); } } catch (e) {}
+}
+const bufs = new Map();
+async function playBlob(blob, tok) {
+  try {
+    if (!ac) throw 0;
+    let b = bufs.get(blob);
+    if (!b) { b = await ac.decodeAudioData(await blob.arrayBuffer()); bufs.set(blob, b); }
+    if (tok.dead) return;
+    await new Promise(res => {
+      const s = ac.createBufferSource(); s.buffer = b; s.connect(ac.destination);
+      s.onended = res; tok.stop = () => { try { s.stop(); } catch (e) {} res(); };
+      s.start();
+    });
+  } catch (e) {
+    if (tok.dead) return;
+    await new Promise(res => {
+      const a = new Audio(urlOf(blob)); a.onended = a.onerror = res;
+      tok.stop = () => { a.pause(); res(); };
+      a.play().catch(res);
+    });
+  }
+}
+function say(text, tok) {
+  return new Promise(res => {
+    let done = false; const fin = () => { if (!done) { done = true; res(); } };
+    try {
+      const ss = window.speechSynthesis; if (!ss) return res();
+      ss.cancel();
+      const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = .85;
+      const v = ss.getVoices().find(v => (v.lang || '').toLowerCase().startsWith('ko')); if (v) u.voice = v;
+      u.onend = u.onerror = fin;
+      tok.stop = () => { ss.cancel(); fin(); };
+      ss.speak(u);
+      setTimeout(fin, 2000 + text.length * 450);
+    } catch (e) { fin(); }
+  });
+}
+const sleep = (ms, tok) => new Promise(res => { const t = setTimeout(res, ms); tok.stop = () => { clearTimeout(t); res(); }; });
+
+/* ---------- listening ---------- */
+let analyser = null, micOk = false, micTried = false;
+async function initMic() {
+  if (!S.detect || analyser) return;
+  micTried = true;
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true, noiseSuppression:true}});
+    analyser = ac.createAnalyser(); analyser.fftSize = 1024;
+    ac.createMediaStreamSource(st).connect(analyser);
+    micOk = true;
+  } catch (e) { micOk = false; }
+}
+function listen(ms, tok, dot) {
+  return new Promise(res => {
+    if (!micOk || !S.detect) { const t = setTimeout(() => res(false), ms); tok.stop = () => { clearTimeout(t); res(false); }; return; }
+    const th = {low:.09, mid:.045, high:.02}[S.sens] || .045;
+    const buf = new Float32Array(analyser.fftSize);
+    const end = performance.now() + ms;
+    let loud = 0, heard = false, raf = 0;
+    const step = () => {
+      if (tok.dead) return res(false);
+      analyser.getFloatTimeDomainData(buf);
+      let s = 0; for (const x of buf) s += x * x;
+      const rms = Math.sqrt(s / buf.length);
+      if (rms > th) { if (++loud >= 6) heard = true; } else loud = Math.max(0, loud - 1);
+      dot.style.setProperty('--lv', Math.min(1, rms / th / 2).toFixed(2));
+      if (performance.now() >= end) return res(heard);
+      raf = requestAnimationFrame(step);
+    };
+    tok.stop = () => { cancelAnimationFrame(raf); res(false); };
+    step();
+  });
+}
+
+/* ---------- screens ---------- */
+const show = id => { for (const s of ['home', 'play', 'set']) $(s).classList.toggle('hide', s !== id); $('gear').classList.toggle('hide', id === 'set'); };
+
+function renderHome() {
+  const c = S.child.charCodeAt(S.child.length - 1), jong = c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 !== 0;
+  $('homeTitle').textContent = S.child + (jong ? '이' : '') + ' 말하기 연습';
+  const n = items.length;
+  $('homeMsg').textContent = n ? `사진 ${n}장으로 연습해요.` : '아직 사진이 없어요. 오른쪽 위 버튼을 3초 동안 누르거나 아래 버튼으로 설정을 열어 주세요.';
+  $('firstSetup').classList.toggle('hide', n > 0);
+  $('go').disabled = !n;
+}
+
+/* ---------- practice ---------- */
+let order = [], pos = 0, run = null, unlocked = false;
+const dots = [...document.querySelectorAll('#dots i')];
+function cancelRun() { if (run) { run.dead = true; run.stop && run.stop(); run = null; } try { speechSynthesis.cancel(); } catch (e) {} }
+function buildOrder() { order = sorted(); if (S.order === 'rand') shuffle(order); }
+
+async function startPractice() {
+  unlock();
+  if (!items.length) return;
+  try { await document.documentElement.requestFullscreen?.(); } catch (e) {}
+  await initMic();
+  buildOrder(); pos = 0;
+  show('play');
+  showItem();
+}
+
+async function showItem() {
+  cancelRun();
+  const it = order[pos]; if (!it) return;
+  const tok = {dead:false, stop:null}; run = tok;
+  unlocked = false; $('nextBtn').classList.add('hide');
+  dots.forEach(d => d.className = '');
+  const img = $('img');
+  img.classList.add('fade');
+  await sleep(250, tok);
+  img.src = urlOf(it.photo); $('bgimg').src = urlOf(it.photo);
+  img.classList.remove('fade');
+  await sleep(700, tok);
+  const intros = clips.filter(c => c.kind === 'intro'), praises = clips.filter(c => c.kind === 'praise');
+  const intro = pick(intros);
+  if (intro) await playBlob(intro.audio, tok); else await say(callName(S.child) + ', 따라 해봐', tok);
+  if (tok.dead) return; await sleep(1000, tok);
+  for (let r = 0; r < 3; r++) {
+    if (tok.dead) return;
+    dots[r].className = 'now';
+    if (it.nameAudio) await playBlob(it.nameAudio, tok); else await say(it.name, tok);
+    if (tok.dead) return; await sleep(200, tok);
+    dots[r].className = 'listen';
+    const heard = await listen(Math.max(1, +S.wait || 2) * 1000 - 200, tok, dots[r]);
+    if (tok.dead) return;
+    dots[r].className = 'done';
+    if (heard) { const p = pick(praises); if (p) await playBlob(p.audio, tok); else await say('잘했어!', tok); }
+  }
+  unlocked = true;
+  if (S.advance === 'auto') { await sleep(1500, tok); if (!tok.dead) next(); }
+  else $('nextBtn').classList.remove('hide');
+}
+function next() {
+  const img = $('img');
+  if (!unlocked) { img.classList.remove('nudge'); void img.offsetWidth; img.classList.add('nudge'); return; }
+  pos++;
+  if (pos >= order.length) { pos = 0; if (S.order === 'rand') shuffle(order); }
+  showItem();
+}
+let x0 = null;
+$('play').addEventListener('pointerdown', e => { x0 = e.clientX; });
+$('play').addEventListener('pointerup', e => { if (x0 !== null && x0 - e.clientX > 60) next(); x0 = null; });
+$('nextBtn').addEventListener('pointerdown', e => e.stopPropagation());
+$('nextBtn').addEventListener('click', next);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) cancelRun();
+  else if (!$('play').classList.contains('hide')) { try { ac && ac.resume(); } catch (e) {} showItem(); }
+});
+
+/* ---------- long press ---------- */
+const gear = $('gear'); let graf = 0, gt0 = 0;
+function gEnd() { cancelAnimationFrame(graf); graf = 0; gear.style.setProperty('--p', '0deg'); }
+gear.addEventListener('pointerdown', e => {
+  e.preventDefault(); e.stopPropagation(); gt0 = performance.now();
+  const tick = () => { const p = Math.min(1, (performance.now() - gt0) / 3000); gear.style.setProperty('--p', p * 360 + 'deg'); if (p >= 1) { gEnd(); openSettings(); } else graf = requestAnimationFrame(tick); };
+  graf = requestAnimationFrame(tick);
+});
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) gear.addEventListener(ev, gEnd);
+gear.addEventListener('contextmenu', e => e.preventDefault());
+gear.addEventListener('click', e => e.preventDefault());
+
+/* ---------- settings ---------- */
+function openSettings() {
+  cancelRun();
+  try { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); } catch (e) {}
+  renderSettings(); show('set'); scrollTo(0, 0);
+}
+function renderSettings() {
+  $('sChild').value = S.child; $('sOrder').value = S.order; $('sWait').value = S.wait;
+  $('sAdv').value = S.advance; $('sDetect').checked = !!S.detect; $('sSens').value = S.sens;
+  $('sSens').disabled = !S.detect;
+  const mn = $('micNote');
+  mn.classList.toggle('hide', !(S.detect && micTried && !micOk));
+  mn.textContent = '지난 연습 때 마이크를 쓸 수 없어서 소리 감지 없이 진행됐어요. 마이크 사용을 허락했는지 확인해 주세요.';
+  const sw = $('storeWarn');
+  sw.classList.toggle('hide', !!db);
+  sw.textContent = '이 브라우저에서는 저장이 되지 않아요. 화면을 닫으면 넣은 사진과 녹음이 사라져요.';
+  renderItems(); renderClips('intro'); renderClips('praise');
+}
+function twoTap(btn, fn) {
+  btn.addEventListener('click', () => {
+    if (btn.dataset.arm) { fn(); return; }
+    btn.dataset.arm = 1; const t = btn.textContent; btn.textContent = '한 번 더 누르면 삭제';
+    setTimeout(() => { delete btn.dataset.arm; btn.textContent = t; }, 3000);
+  });
+}
+function renderItems() {
+  const list = $('itemList'); list.textContent = '';
+  const arr = sorted();
+  if (!arr.length) { list.innerHTML = '<p class="mut">아직 넣은 사진이 없어요.</p>'; return; }
+  arr.forEach((it, i) => {
+    const row = document.createElement('div'); row.className = 'item';
+    row.innerHTML = '<img alt=""><div class="f"><input type="text" aria-label="이름"><div class="btns"><button data-a="rec">이름 녹음</button><button class="sub" data-a="play">듣기</button><button class="sub" data-a="up" aria-label="앞으로 옮기기">앞으로</button><button class="del" data-a="del">삭제</button></div><small class="mut"></small></div>';
+    row.querySelector('img').src = urlOf(it.photo);
+    const inp = row.querySelector('input'); inp.value = it.name;
+    inp.addEventListener('change', () => { const v = inp.value.trim(); if (v) { it.name = v; put('items', it); } else inp.value = it.name; });
+    row.querySelector('small').textContent = it.nameAudio ? '아빠 목소리 녹음 있음' : '녹음 없음 · 기계 음성으로 읽어요';
+    row.querySelector('[data-a=rec]').textContent = it.nameAudio ? '다시 녹음' : '이름 녹음';
+    row.querySelector('[data-a=rec]').addEventListener('click', () => openRec(`"${it.name}" 녹음`, '이름만 또박또박 말해 주세요. 예: "' + it.name + '"', async b => { it.nameAudio = b; bufs.delete(b); await put('items', it); renderItems(); }));
+    row.querySelector('[data-a=play]').addEventListener('click', () => { unlock(); const tok = {}; it.nameAudio ? playBlob(it.nameAudio, tok) : say(it.name, tok); });
+    const up = row.querySelector('[data-a=up]'); up.disabled = i === 0;
+    up.addEventListener('click', async () => { const p = arr[i - 1]; [p.order, it.order] = [it.order, p.order]; await put('items', p); await put('items', it); renderItems(); });
+    twoTap(row.querySelector('[data-a=del]'), async () => { items = items.filter(x => x !== it); await remove('items', it.id); renderItems(); renderHome(); });
+    list.append(row);
+  });
+}
+function renderClips(kind) {
+  const list = $(kind + 'List'); list.textContent = '';
+  const arr = clips.filter(c => c.kind === kind);
+  if (!arr.length) {
+    list.innerHTML = kind === 'intro'
+      ? '<p class="mut">녹음이 없으면 기계 음성으로 "' + callName(S.child) + ', 따라 해봐"라고 말해요.</p>'
+      : '<p class="mut">녹음이 없으면 기계 음성으로 "잘했어!"라고 말해요.</p>';
+    return;
+  }
+  arr.forEach((c, i) => {
+    const row = document.createElement('div'); row.className = 'clip';
+    row.innerHTML = '<b></b><button class="sub">듣기</button><button class="del">삭제</button>';
+    row.querySelector('b').textContent = (kind === 'intro' ? '시작 말 ' : '칭찬 말 ') + (i + 1);
+    const [pl, dl] = row.querySelectorAll('button');
+    pl.addEventListener('click', () => { unlock(); playBlob(c.audio, {}); });
+    twoTap(dl, async () => { clips = clips.filter(x => x !== c); await remove('clips', c.id); renderClips(kind); });
+    list.append(row);
+  });
+}
+$('addIntro').addEventListener('click', () => openRec('시작 말 녹음', '예: "' + callName(S.child) + ', 따라 해봐"', async b => { const c = {id:uid(), kind:'intro', audio:b, at:Date.now()}; clips.push(c); await put('clips', c); renderClips('intro'); }));
+$('addPraise').addEventListener('click', () => openRec('칭찬 말 녹음', '예: "잘했어!", "최고야!"', async b => { const c = {id:uid(), kind:'praise', audio:b, at:Date.now()}; clips.push(c); await put('clips', c); renderClips('praise'); }));
+
+const bind = (id, key, f = v => v) => $(id).addEventListener('change', e => { const el = e.target; S[key] = f(el.type === 'checkbox' ? el.checked : el.value); saveS(); renderSettings(); renderHome(); });
+bind('sChild', 'child', v => v.trim() || DEF.child);
+bind('sOrder', 'order');
+bind('sWait', 'wait', v => Math.min(15, Math.max(1, Math.round(+v) || 2)));
+bind('sAdv', 'advance');
+bind('sDetect', 'detect');
+bind('sSens', 'sens');
+
+/* add photo */
+let newPhoto = null;
+async function shrink(file) {
+  try {
+    const bmp = await createImageBitmap(file, {imageOrientation:'from-image'});
+    const sc = Math.min(1, 1600 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * sc); c.height = Math.round(bmp.height * sc);
+    c.getContext('2d').drawImage(bmp, 0, 0, c.width, c.height);
+    return await new Promise(r => c.toBlob(b => r(b || file), 'image/jpeg', .86));
+  } catch (e) { return file; }
+}
+const addReady = () => { $('addBtn').disabled = !(newPhoto && $('addName').value.trim()); };
+$('photoFile').addEventListener('change', async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  newPhoto = await shrink(f);
+  const ph = $('addPh'); ph.textContent = ''; const im = document.createElement('img'); im.alt = ''; im.src = urlOf(newPhoto); ph.append(im);
+  $('addName').focus(); addReady();
+});
+$('addName').addEventListener('input', addReady);
+$('addBtn').addEventListener('click', async () => {
+  const name = $('addName').value.trim(); if (!newPhoto || !name) return;
+  const it = {id:uid(), name, photo:newPhoto, nameAudio:null, order:items.reduce((m, x) => Math.max(m, x.order), 0) + 1};
+  items.push(it); await put('items', it);
+  newPhoto = null; $('addName').value = ''; $('addPh').innerHTML = '사진을<br>골라 주세요'; addReady();
+  renderItems(); renderHome();
+  toast(`"${name}" 사진을 넣었어요. 이제 이름을 녹음해 주세요.`);
+});
+
+/* ---------- recorder ---------- */
+let recCb = null, recBlob = null, mr = null, recStream = null, chunks = [];
+function openRec(title, hint, cb) {
+  recCb = cb; recBlob = null;
+  $('recT').textContent = title; $('recMsg').textContent = hint;
+  $('recPrev').classList.add('hide'); $('recSave').disabled = true;
+  $('recBtn').textContent = '녹음 시작'; $('recBtn').classList.remove('live');
+  $('rec').classList.remove('hide');
+}
+function stopStream() { try { recStream && recStream.getTracks().forEach(t => t.stop()); } catch (e) {} recStream = null; }
+function closeRec() { if (mr && mr.state === 'recording') { mr.onstop = null; mr.stop(); } stopStream(); mr = null; $('recPrev').pause(); $('rec').classList.add('hide'); }
+function setRecBlob(b) { recBlob = b; const a = $('recPrev'); a.src = urlOf(b); a.classList.remove('hide'); $('recSave').disabled = false; $('recMsg').textContent = '들어 보고 괜찮으면 저장을 눌러 주세요.'; }
+$('recBtn').addEventListener('click', async () => {
+  if (mr && mr.state === 'recording') { mr.stop(); return; }
+  try {
+    recStream = await navigator.mediaDevices.getUserMedia({audio:true});
+    chunks = []; mr = new MediaRecorder(recStream);
+    mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+    mr.onstop = () => { stopStream(); setRecBlob(new Blob(chunks, {type:mr.mimeType || 'audio/webm'})); $('recBtn').textContent = '다시 녹음'; $('recBtn').classList.remove('live'); };
+    mr.start();
+    $('recBtn').textContent = '녹음 멈추기'; $('recBtn').classList.add('live');
+    $('recMsg').textContent = '녹음 중이에요. 다 말했으면 멈추기를 눌러 주세요.';
+  } catch (e) {
+    stopStream();
+    $('recMsg').textContent = '이 화면에서는 마이크를 바로 쓸 수 없어요. 아래 "휴대폰 녹음기로 녹음하기"를 눌러 녹음해 주세요.';
+  }
+});
+$('recFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) setRecBlob(f); });
+$('recSave').addEventListener('click', () => { const b = recBlob, cb = recCb; closeRec(); if (b && cb) cb(b); });
+$('recCancel').addEventListener('click', closeRec);
+
+/* ---------- start ---------- */
+$('go').addEventListener('click', startPractice);
+$('firstSetup').addEventListener('click', openSettings);
+$('toPlay').addEventListener('click', () => { renderHome(); show('home'); });
+
+if ('serviceWorker' in navigator) { try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {} }
+try { navigator.storage && navigator.storage.persist && navigator.storage.persist(); } catch (e) {}
+(async () => {
+  renderHome();
+  db = await openDB();
+  items = await getAll('items'); clips = await getAll('clips');
+  renderHome();
+})();
+}
+</script>
+</body>
+</html>
